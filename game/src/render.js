@@ -127,11 +127,20 @@ function drawFrame(ctx, game, mouse, best) {
   }
   ctx.globalAlpha = 1;
 
-  // mouse cursor tile
-  const mt = screenToTileRender(game, mouse);
-  if (mt) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-    ctx.strokeRect(mt.x * TILE - camera.x + 0.5, mt.y * TILE - camera.y + 0.5, TILE - 1, TILE - 1);
+  // vignette
+  const vig = ctx.createRadialGradient(VIEW.width / 2, VIEW.height / 2, VIEW.width * 0.3, VIEW.width / 2, VIEW.height / 2, VIEW.width * 0.75);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+
+  // mouse cursor tile (play only)
+  if (game.mode === MODE_PLAY) {
+    const mt = screenToTileRender(game, mouse);
+    if (mt) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.strokeRect(mt.x * TILE - camera.x + 0.5, mt.y * TILE - camera.y + 0.5, TILE - 1, TILE - 1);
+    }
   }
 
   // HUD
@@ -155,16 +164,21 @@ function screenToTileRender(game, mouse) {
 function drawHud(ctx, game, best) {
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(0, 0, VIEW.width, 34);
-  ctx.fillStyle = '#e5e7eb';
-  ctx.font = '14px monospace';
+  ctx.fillStyle = '#f3f4f6';
+  ctx.font = 'bold 14px monospace';
   const depth = game.maxDepth;
   const text = `DEPTH ${depth}   OIL ${game.oil.toFixed(0)}   WICK ${game.wick.toFixed(0)}s   ORE ${game.ore}   MOSS ${game.moss}   CORES ${game.coresBanked}/${3}   BEST ${best || game.bestDeepest}`;
   ctx.fillText(text, 12, 22);
-  // wick bar
-  ctx.fillStyle = '#333';
+  // wick bar with track + frame
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(VIEW.width - 224, 6, 208, 16);
+  ctx.fillStyle = '#374151';
   ctx.fillRect(VIEW.width - 220, 8, 200, 12);
   ctx.fillStyle = game.wick > 20 ? '#ff9d3d' : '#ff4444';
   ctx.fillRect(VIEW.width - 220, 8, 200 * (game.wick / 90), 12);
+  ctx.strokeStyle = '#f6c344';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(VIEW.width - 224.5, 6.5, 207, 15);
   if (game.message) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(VIEW.width/2 - 160, 40, 320, 28);
@@ -175,16 +189,22 @@ function drawHud(ctx, game, best) {
     ctx.textAlign = 'left';
   }
   // selected slot
-  ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  ctx.fillRect(8, VIEW.height - 46, 4 * 44 + 8, 38);
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.fillRect(8, VIEW.height - 48, 4 * 52 + 8, 40);
   for (let i = 0; i < 4; i += 1) {
-    const k = game.hotbar[i];
     const name = ['Dirt','Stone','Rail','Lamp'][i];
-    ctx.strokeStyle = i === game.selectedSlot ? '#f6c344' : '#555';
-    ctx.strokeRect(12 + i * 44, VIEW.height - 42, 40, 30);
-    ctx.fillStyle = i === game.selectedSlot ? '#f6c344' : '#aaa';
+    const sx = 12 + i * 52;
+    ctx.strokeStyle = i === game.selectedSlot ? '#f6c344' : '#6b7280';
+    ctx.lineWidth = i === game.selectedSlot ? 2 : 1;
+    ctx.strokeRect(sx, VIEW.height - 44, 48, 32);
+    ctx.fillStyle = i === game.selectedSlot ? '#f6c344' : '#d1d5db';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${i + 1}`, sx + 8, VIEW.height - 28);
+    ctx.fillStyle = i === game.selectedSlot ? '#fef3c7' : '#e5e7eb';
     ctx.font = '10px monospace';
-    ctx.fillText(`${i+1} ${name}`, 14 + i * 44, VIEW.height - 20);
+    ctx.fillText(name, sx + 28, VIEW.height - 20);
+    ctx.textAlign = 'left';
   }
 }
 
@@ -195,8 +215,8 @@ function drawTitle(ctx, game, best) {
   ctx.fillStyle = '#f6c344';
   ctx.font = 'bold 64px monospace';
   ctx.fillText('WICK & STONE', VIEW.width/2, 180);
-  ctx.fillStyle = '#e5e7eb';
-  ctx.font = '20px monospace';
+  ctx.fillStyle = '#f9fafb';
+  ctx.font = 'bold 22px monospace';
   ctx.fillText('A block is solid only while light reaches it.', VIEW.width/2, 230);
   ctx.font = '16px monospace';
   const lines = [
