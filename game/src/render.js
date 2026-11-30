@@ -1,5 +1,5 @@
 // Draws the mine, the player, lamps, cores, cart and the HUD.
-import { AIR, BEACON, BEDROCK, BLOCKS, DIRT, LAMP, LAMP_RADIUS, MOSS, ORE, RAIL, STONE, TILE, VIEW } from './config.js';
+import { AIR, BEACON, BEDROCK, BLOCKS, DIRT, LAMP, LAMP_RADIUS, MOSS, ORE, PLAYER, RAIL, STONE, TILE, VIEW } from './config.js';
 import { MODE_LOST, MODE_PAUSED, MODE_PLAY, MODE_RESULT, MODE_TITLE } from './game.js';
 
 export function createRenderer(canvas) {
@@ -107,17 +107,7 @@ function drawFrame(ctx, game, mouse, best) {
   }
 
   // player
-  const px = game.player.x * TILE - camera.x;
-  const py = game.player.y * TILE - camera.y;
-  ctx.fillStyle = '#5aa7ff';
-  ctx.fillRect(px, py, game.player.width * TILE, game.player.height * TILE);
-  ctx.fillStyle = '#1e3a5f';
-  ctx.fillRect(px + 2, py + 2, game.player.width * TILE - 4, 6);
-  // wick flame
-  ctx.fillStyle = '#ff9d3d';
-  ctx.beginPath();
-  ctx.arc(px + game.player.width * TILE / 2, py - 4, 4, 0, Math.PI * 2);
-  ctx.fill();
+  drawPlayer(ctx, game, camera);
 
   // particles
   for (const p of game.particles) {
@@ -151,6 +141,186 @@ function drawFrame(ctx, game, mouse, best) {
   if (game.mode === MODE_PAUSED) drawPaused(ctx);
   if (game.mode === MODE_LOST) drawLost(ctx, game);
   if (game.mode === MODE_RESULT) drawResult(ctx, game, best);
+}
+
+// The digger, drawn a little wider than the collision box so the silhouette reads at 24 px tiles.
+// Everything is laid out in screen pixels around the feet (y = 0) with the helmet at y = -46.
+function drawPlayer(ctx, game, camera) {
+  const p = game.player;
+  const feetX = (p.x + PLAYER.width / 2) * TILE - camera.x;
+  const feetY = (p.y + PLAYER.height) * TILE - camera.y;
+  const walk = Math.min(1, p.walk || 0);
+  const swing = Math.sin((p.stride || 0) * Math.PI) * walk;
+  const bob = p.onGround ? Math.sin((p.anim || 0) * 2.1) * 0.7 + Math.abs(swing) * 0.8 : 0;
+  const air = Math.min(1, (p.airTime || 0) * 2.2);
+
+  // Shadow on the first floor below the boots.
+  let floor = feetY;
+  const tx = Math.floor(p.x + PLAYER.width / 2);
+  for (let ty = Math.floor(p.y + PLAYER.height); ty < Math.min(game.world.height, Math.floor(p.y + PLAYER.height) + 9); ty += 1) {
+    if (game.world.get(tx, ty) !== AIR) { floor = ty * TILE - camera.y + 1; break; }
+  }
+  const drop = Math.min(60, Math.max(0, floor - feetY));
+  const shadowScale = Math.max(0.45, 1 - drop / 90);
+  ctx.save();
+  ctx.globalAlpha = 0.38 * shadowScale;
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.ellipse(feetX, floor, 11 * shadowScale, 3.4 * shadowScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.22 * shadowScale;
+  ctx.beginPath();
+  ctx.ellipse(feetX, floor, 16 * shadowScale, 5.2 * shadowScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Lamp halo behind the body keeps the silhouette readable against dark stone.
+  const lampX = feetX + p.facing * 8;
+  const lampY = feetY - 42;
+  const halo = ctx.createRadialGradient(lampX, lampY, 2, lampX, lampY, 46);
+  halo.addColorStop(0, 'rgba(255,196,92,0.28)');
+  halo.addColorStop(0.45, 'rgba(255,160,60,0.10)');
+  halo.addColorStop(1, 'rgba(255,140,40,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(lampX - 48, lampY - 48, 96, 96);
+
+  ctx.save();
+  ctx.translate(feetX, feetY - bob);
+  ctx.scale(p.facing || 1, 1);
+  ctx.translate(0, air * 1.5);
+
+  const rect = (x, y, rw, rh, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, rw, rh); };
+  const jx = -8, jy = -30, jw = 17, jh = 17;
+
+  // Dark silhouette under the details so the miner reads against bright stone too.
+  rect(jx - 2, jy - 2, jw + 4, jh + 7, '#0a1018');
+  rect(-10, -44, 16, 16, '#0a1018');
+  rect(-9, -15, 9, 15, '#0a1018');
+  rect(1, -15, 9, 15, '#0a1018');
+  rect(-10, -48, 18, 8, '#0a1018');
+
+  // backpack
+  rect(-12, -27, 5, 11, '#3b2a1d');
+  rect(-12, -27, 5, 2, '#5c422c');
+
+  // legs
+  const backSwing = -swing * 3;
+  const frontSwing = swing * 3;
+  rect(-7 + backSwing, -14, 6, 11, '#243242');
+  rect(-7 + backSwing, -4, 7, 4, '#161d26');
+  rect(2 + frontSwing, -14, 6, 11, '#2c3d50');
+  rect(2 + frontSwing, -4, 7, 4, '#1b2430');
+  rect(3 + frontSwing, -3, 5, 2, '#34404e');
+  rect(2 + frontSwing, -13, 5, 2, '#3d5470');
+  rect(-7 + backSwing, -3, 5, 1, '#2a3442');
+
+  // torso, belt and strap
+  rect(jx, jy, jw, jh, '#2f566e');
+  rect(jx + 1, jy + 2, jw - 2, jh - 5, '#3f718e');
+  rect(jx + 1, jy + 2, 3, jh - 8, '#4f87a5');
+  rect(jx, jy + 12, jw, 3, '#202a35');
+  rect(jx + 11, jy + 12, 3, 3, '#c9a227');
+  rect(jx + 3, jy - 1, 4, 14, '#6b4a2f');
+  rect(jx + 3, jy - 1, 4, 2, '#8a6238');
+
+  // arms: back arm and the pick arm, both swing against the legs
+  rect(-11, -28 + backSwing * 0.5, 4, 12, '#27495d');
+  rect(-11, -17 + backSwing * 0.5, 4, 3, '#c98f60');
+  rect(7, -28 - frontSwing * 0.5, 4, 12, '#3f718e');
+  rect(8, -17 - frontSwing * 0.5, 4, 3, '#e8b483');
+
+  // pickaxe resting over the shoulder, clear of the face
+  ctx.save();
+  ctx.translate(10, -19 - frontSwing * 0.5);
+  ctx.rotate(0.62 + swing * 0.12);
+  ctx.strokeStyle = '#4a2f18';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, 3);
+  ctx.lineTo(3, -19);
+  ctx.stroke();
+  ctx.strokeStyle = '#8a5a2b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 2);
+  ctx.lineTo(2, -18);
+  ctx.stroke();
+  ctx.fillStyle = '#2c333d';
+  ctx.beginPath();
+  ctx.moveTo(-5, -22);
+  ctx.lineTo(10, -24);
+  ctx.lineTo(13, -20);
+  ctx.lineTo(10, -18);
+  ctx.lineTo(-3, -17);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#aab6c2';
+  ctx.beginPath();
+  ctx.moveTo(-4, -21);
+  ctx.lineTo(9, -23);
+  ctx.lineTo(11, -20);
+  ctx.lineTo(-2, -18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#e2e8ee';
+  ctx.fillRect(-2, -22, 8, 1);
+  ctx.restore();
+
+  // head
+  rect(-5, -43, 12, 14, '#d9a273');
+  rect(-5, -43, 3, 13, '#c98f60');
+  rect(2, -33, 5, 4, '#5a3826');   // beard
+  rect(-5, -35, 3, 6, '#5a3826');  // sideburn
+  rect(3, -38, 2, 2, '#1a1410');   // eye
+  ctx.fillStyle = '#f7e6cf';
+  ctx.fillRect(4, -38, 1, 1);
+  rect(6, -36, 2, 3, '#c98f60');   // nose
+  rect(-4, -29, 10, 2, '#3f2620'); // collar shadow
+
+  // helmet: dome, brim, strap and the burning head lamp
+  rect(-7, -48, 14, 2, '#8a6320');
+  rect(-6, -47, 13, 2, '#b8862f');
+  rect(-7, -45, 15, 4, '#d6a33f');
+  rect(-8, -41, 17, 2, '#9a6f24');
+  rect(-7, -44, 5, 1, '#f0cf74');
+  rect(-1, -45, 9, 2, '#c2902f');
+  rect(-2, -40, 2, 5, '#5c4218');
+  rect(5, -46, 5, 6, '#4a3512');
+  rect(6, -45, 4, 4, '#ffe27a');
+  rect(6, -44, 4, 2, '#fff8d6');
+  const flick = 0.72 + Math.sin((p.anim || 0) * 23) * 0.1;
+  ctx.globalAlpha = flick;
+  rect(7, -45, 2, 2, '#ffb347');
+  ctx.globalAlpha = 1;
+
+  // lamp light: a short warm cone thrown forward, plus a tight bloom at the glass
+  const lx2 = 9, ly2 = -43;
+  const cone = ctx.createLinearGradient(lx2, ly2, lx2 + 60, ly2 + 4);
+  cone.addColorStop(0, 'rgba(255,206,120,0.20)');
+  cone.addColorStop(0.55, 'rgba(255,180,80,0.08)');
+  cone.addColorStop(1, 'rgba(255,160,60,0)');
+  ctx.fillStyle = cone;
+  ctx.beginPath();
+  ctx.moveTo(lx2, ly2 - 3);
+  ctx.lineTo(lx2 + 62, ly2 - 19);
+  ctx.lineTo(lx2 + 62, ly2 + 23);
+  ctx.lineTo(lx2, ly2 + 3);
+  ctx.closePath();
+  ctx.fill();
+  const bloom = ctx.createRadialGradient(lx2 + 1, ly2, 0, lx2 + 1, ly2, 18);
+  bloom.addColorStop(0, 'rgba(255,240,190,0.75)');
+  bloom.addColorStop(0.35, 'rgba(255,196,92,0.28)');
+  bloom.addColorStop(1, 'rgba(255,160,60,0)');
+  ctx.fillStyle = bloom;
+  ctx.fillRect(lx2 - 18, ly2 - 18, 38, 36);
+
+  // rim light along the top edges
+  rect(-6, -43, 2, 1, '#f0cf74');
+  rect(-8, -30, 2, 6, '#5d93b0');
+  rect(-5, -14, 2, 6, '#3a5170');
+  rect(-7, -41, 15, 1, '#e6bd5c');
+
+  ctx.restore();
 }
 
 function screenToTileRender(game, mouse) {
