@@ -569,25 +569,26 @@ function drawCore(ctx, game, core) {
   glow(ctx, 255, 96, 50, cx, cy, 96 * pulse, 0.5);
   glow(ctx, 255, 200, 110, cx, cy, 30, 0.6);
   ctx.restore();
-  ctx.fillStyle = '#31100d';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 8, 0, Math.PI * 2);
-  ctx.fill();
-  const inner = ctx.createRadialGradient(cx, cy, 0, cx, cy, 7);
-  inner.addColorStop(0, '#fff1b8');
-  inner.addColorStop(0.45, '#ff9a3c');
-  inner.addColorStop(1, '#b22a1b');
-  ctx.fillStyle = inner;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,80,40,0.7)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 3; i += 1) {
-    const a = t * 1.6 + (i * Math.PI * 2) / 3;
-    ctx.beginPath();
-    ctx.arc(cx + Math.cos(a) * 11, cy + Math.sin(a) * 11, 1.6, 0, Math.PI * 2);
-    ctx.stroke();
+  // small dark plinth tile, anchoring the core in the world
+  ctx.fillStyle = '#1a120d';
+  ctx.fillRect(cx - 7, cy + 4, 14, 4);
+  ctx.fillStyle = '#0f0a06';
+  ctx.fillRect(cx - 7, cy + 8, 14, 2);
+  // blocky faceted ember core: stacked rects, hard-edged shades
+  ctx.fillStyle = '#5a1a0a';
+  ctx.fillRect(cx - 5, cy - 2, 10, 6);
+  ctx.fillStyle = '#b22a1b';
+  ctx.fillRect(cx - 4, cy - 4, 8, 4);
+  ctx.fillStyle = '#ff9a3c';
+  ctx.fillRect(cx - 3, cy - 6, 6, 3);
+  ctx.fillStyle = '#ffe0a0';
+  ctx.fillRect(cx - 2, cy - 8, 4, 2);
+  // 1px flicker
+  const flick = Math.sin(t * 17 + core.id * 3) > 0;
+  if (flick) {
+    ctx.fillStyle = '#fff8d6';
+    ctx.fillRect(cx - 6, cy - 7, 1, 1);
+    ctx.fillRect(cx + 4, cy - 3, 1, 1);
   }
 }
 

@@ -1,5 +1,5 @@
 // The screenshot scenes behind ?shot=... Each starts a fresh world from the seed.
-import { DIRT, LAMP, ORE, RAIL, STONE, STEP } from './config.js';
+import { DIRT, LAMP, MOSS, ORE, RAIL, STONE, STEP } from './config.js';
 import { MODE_LOST, MODE_PAUSED, MODE_PLAY, MODE_TITLE } from './game.js';
 import { createLamp } from './lamps.js';
 
@@ -36,6 +36,16 @@ function stageTunnel(game, depth = 13) {
   world.set(px + 3, top - 1, ORE);
   world.set(px + 7, top - 1, ORE);
   world.set(px - 3, top - 1, ORE);
+  // one core inside the lit tunnel next to the player
+  if (game.cores.length) {
+    game.cores[0].x = px + 2;
+    game.cores[0].y = floor - 2;
+    game.cores[0].banked = false;
+    game.cores[0].carried = false;
+  }
+  // 2 glowmoss blocks (green) inside the lamp light
+  world.set(px + 5, floor - 2, MOSS);
+  world.set(px + 6, floor - 2, MOSS);
   game.selectedSlot = 1;
 }
 
@@ -95,6 +105,8 @@ export function stageShot(name, game) {
     game.coresBanked = 1;
     game.ore = 4;
     game.moss = 2;
+    game.wick = 0;
+    game.player.oil = game.oil;
     return;
   }
   game.mode = MODE_PLAY;
