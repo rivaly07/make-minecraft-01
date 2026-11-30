@@ -1,5 +1,5 @@
 // The screenshot scenes behind ?shot=... Each starts a fresh world from the seed.
-import { LAMP, ORE, PLAYER, STEP } from './config.js';
+import { DIRT, LAMP, ORE, RAIL, STONE, STEP } from './config.js';
 import { MODE_LOST, MODE_PAUSED, MODE_PLAY, MODE_TITLE } from './game.js';
 import { createLamp } from './lamps.js';
 
@@ -37,6 +37,39 @@ function stageTunnel(game, depth = 13) {
   world.set(px + 7, top - 1, ORE);
   world.set(px - 3, top - 1, ORE);
   game.selectedSlot = 1;
+}
+
+// A working at depth ten: a lit drift with a rail line, two lamps chaining their
+// pools, and one stone block set at the end of the track.
+function stageBuild(game) {
+  const { world, player } = game;
+  const px = Math.floor(player.x);
+  const floor = world.surface + 10;
+  const top = floor - 3;
+  for (let x = px - 4; x <= px + 13; x += 1) {
+    for (let y = top; y <= floor - 1; y += 1) carve(game, x, y);
+  }
+  carve(game, px + 10, top - 1);
+  carve(game, px + 10, top - 2);
+  // the drift needs its own floor where the natural cave below is open
+  for (let x = px - 4; x <= px + 13; x += 1) {
+    if (world.get(x, floor) === 0) world.set(x, floor, STONE);
+  }
+  player.x = px + 3.15;
+  player.y = floor - 1.6;
+  player.vx = 0;
+  player.vy = 0;
+  player.onGround = true;
+  player.facing = 1;
+  for (const lx of [px + 2, px + 7]) {
+    world.set(lx, floor - 1, LAMP);
+    game.lamps.push(createLamp(lx + 0.5, floor - 0.5));
+  }
+  // rail line on the floor, then a stone block at the end of the track
+  for (const rx of [px + 3, px + 4, px + 5, px + 6]) world.set(rx, floor - 1, RAIL);
+  world.set(px + 9, floor - 1, DIRT);
+  world.set(px + 4, top - 1, ORE);
+  world.set(px + 9, top - 1, ORE);
 }
 
 function play(game, seconds, controls) {
@@ -80,23 +113,19 @@ export function stageShot(name, game) {
   }
   play(game, 0.5, {});
   if (name === 'build') {
-    const aim = (tx, ty) => ({ x: tx * 24 - game.camera.x + 12, y: ty * 24 - game.camera.y + 12 });
-    const place = (tx, ty, slot) => game.step(STEP, { move: 0, jump: false, slot, dig: false, place: true, mouse: aim(tx, ty), placeLamp: false, pickup: false });
-    // a flat shelf beside the beacon: set down a lamp and raise a two-high stone wall
-    game.player.x = 44.2;
-    game.player.y = 14 - 0.2 - PLAYER.height;
-    game.player.vx = 0;
-    game.player.vy = 0;
-    play(game, 0.35, {});
-    game.step(STEP, { move: 0, jump: false, slot: 3, dig: false, place: false, mouse: aim(45, 13), placeLamp: true, pickup: false });
-    place(46, 13, 1);
-    place(46, 12, 1);
+    stageBuild(game);
     play(game, 0.6, {});
-    game.selectedSlot = 1;
-    game.message = 'Placed stone';
+    // two lamps were bought (16 oil), five rails and one stone left the pack
+    game.maxDepth = 10;
+    game.ore = 2;
+    game.moss = 1;
+    game.oil = 24;
+    game.player.oil = 24;
+    game.stock[RAIL] = 4;
+    game.stock[DIRT] = 23;
+    game.selectedSlot = 2;
+    game.message = 'Laid rail';
     game.messageTimer = 0.9;
-    game.oil = 32;
-    game.player.oil = 32;
     return;
   }
   if (name === 'moss' || name === 'return') {
