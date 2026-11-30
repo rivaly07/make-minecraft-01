@@ -1,6 +1,6 @@
 // The screenshot scenes behind ?shot=... Each starts a fresh world from the seed.
 import { STEP } from './config.js';
-import { MODE_LOST, MODE_PLAY, MODE_TITLE } from './game.js';
+import { MODE_LOST, MODE_PAUSED, MODE_PLAY, MODE_TITLE } from './game.js';
 
 function play(game, seconds, controls) {
   for (let t = 0; t < seconds; t += STEP) game.step(STEP, { move: 0, jump: false, slot: -1, dig: false, place: false, mouse: { x: 0, y: 0 }, ...controls });
@@ -9,6 +9,15 @@ function play(game, seconds, controls) {
 export function stageShot(name, game) {
   game.reset();
   if (name === 'title') { game.mode = MODE_TITLE; return; }
+  if (name === 'pause') {
+    game.mode = MODE_PLAY;
+    game.maxDepth = 9;
+    game.ore = 3;
+    game.moss = 1;
+    play(game, 0.6, {});
+    game.mode = MODE_PAUSED;
+    return;
+  }
   if (name === 'fail') {
     game.mode = MODE_LOST;
     game.message = 'The wick went out.';

@@ -13,6 +13,7 @@ export function createRenderer(canvas) {
 
 function drawFrame(ctx, game, mouse, best) {
   const { world, camera } = game;
+  if (game.mode === MODE_TITLE) { drawTitleScene(ctx, game, best); return; }
 
   drawSky(ctx, game);
   drawCaveBackdrop(ctx, game);
@@ -42,8 +43,7 @@ function drawFrame(ctx, game, mouse, best) {
   drawHud(ctx, game, best);
 
   // screens
-  if (game.mode === MODE_TITLE) drawTitle(ctx, game, best);
-  if (game.mode === MODE_PAUSED) drawPaused(ctx);
+  if (game.mode === MODE_PAUSED) drawPaused(ctx, game);
   if (game.mode === MODE_LOST) drawLost(ctx, game);
   if (game.mode === MODE_RESULT) drawResult(ctx, game, best);
 }
@@ -927,130 +927,609 @@ function screenToTileRender(game, mouse) {
   return { x: tx, y: ty };
 }
 
-function drawHud(ctx, game, best) {
-  ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  ctx.fillRect(0, 0, VIEW.width, 34);
-  ctx.fillStyle = '#f3f4f6';
-  ctx.font = 'bold 14px monospace';
-  const depth = game.maxDepth;
-  const text = `DEPTH ${depth}   OIL ${game.oil.toFixed(0)}   WICK ${game.wick.toFixed(0)}s   ORE ${game.ore}   MOSS ${game.moss}   CORES ${game.coresBanked}/${3}   BEST ${best || game.bestDeepest}`;
-  ctx.fillText(text, 12, 22);
-  // wick bar with track + frame
-  ctx.fillStyle = '#1f2937';
-  ctx.fillRect(VIEW.width - 224, 6, 208, 16);
-  ctx.fillStyle = '#374151';
-  ctx.fillRect(VIEW.width - 220, 8, 200, 12);
-  ctx.fillStyle = game.wick > 20 ? '#ff9d3d' : '#ff4444';
-  ctx.fillRect(VIEW.width - 220, 8, 200 * (game.wick / 90), 12);
-  ctx.strokeStyle = '#f6c344';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(VIEW.width - 224.5, 6.5, 207, 15);
-  if (game.message) {
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(VIEW.width/2 - 160, 40, 320, 28);
-    ctx.fillStyle = '#f6c344';
-    ctx.font = '15px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(game.message, VIEW.width/2, 59);
-    ctx.textAlign = 'left';
-  }
-  // selected slot
-  ctx.fillStyle = 'rgba(0,0,0,0.65)';
-  ctx.fillRect(8, VIEW.height - 48, 4 * 52 + 8, 40);
-  for (let i = 0; i < 4; i += 1) {
-    const name = ['Dirt','Stone','Rail','Lamp'][i];
-    const sx = 12 + i * 52;
-    ctx.strokeStyle = i === game.selectedSlot ? '#f6c344' : '#6b7280';
-    ctx.lineWidth = i === game.selectedSlot ? 2 : 1;
-    ctx.strokeRect(sx, VIEW.height - 44, 48, 32);
-    ctx.fillStyle = i === game.selectedSlot ? '#f6c344' : '#d1d5db';
-    ctx.font = 'bold 11px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(`${i + 1}`, sx + 8, VIEW.height - 28);
-    ctx.fillStyle = i === game.selectedSlot ? '#fef3c7' : '#e5e7eb';
-    ctx.font = '10px monospace';
-    ctx.fillText(name, sx + 28, VIEW.height - 20);
-    ctx.textAlign = 'left';
-  }
-}
+// ---------------------------------------------------------------- title art
 
-function drawTitle(ctx, game, best) {
-  ctx.fillStyle = 'rgba(0,0,0,0.75)';
+function drawTitleScene(ctx, game, best) {
+  const t = performance.now() / 1000;
+  const cx = VIEW.width / 2;
+
+  const sky = ctx.createLinearGradient(0, 0, 0, VIEW.height);
+  sky.addColorStop(0, '#1b2e3d');
+  sky.addColorStop(0.46, '#0e1a24');
+  sky.addColorStop(1, '#05080c');
+  ctx.fillStyle = sky;
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+
+  const moon = ctx.createRadialGradient(cx + 330, 130, 8, cx + 330, 130, 340);
+  moon.addColorStop(0, 'rgba(156,198,226,0.13)');
+  moon.addColorStop(0.5, 'rgba(120,160,195,0.05)');
+  moon.addColorStop(1, 'rgba(80,120,150,0)');
+  ctx.fillStyle = moon;
+  ctx.fillRect(cx + 20, 0, 660, 500);
+
+  for (let i = 0; i < 40; i += 1) {
+    const h = tileHash(i * 5 + 2, 31);
+    const x = mod(h * VIEW.width, VIEW.width);
+    const y = 30 + tileHash(i, 41) * 330;
+    const tw = 0.5 + 0.5 * Math.sin(t * 1.2 + i * 1.9);
+    ctx.fillStyle = `rgba(205,225,240,${0.12 + tw * 0.2 * h})`;
+    ctx.fillRect(x, y, 1.5, 1.5);
+  }
+
+  drawTitleRidge(ctx, 486, '#0d1a25', 46, 0.013);
+  drawTitleRidge(ctx, 548, '#081018', 34, 0.021);
+  drawTitleHeadframe(ctx, 240, 700, 330, t);
+
+  // ground shelves
+  drawTitleGround(ctx, 640, '#070d13', 0.014, 0.4);
+  drawTitleGround(ctx, 706, '#04070b', 0.03, 0.1);
+
+  drawTitleAdit(ctx, 1120, 720, t);
+  drawTitleMoss(ctx, t);
+
+  // dust
+  for (let i = 0; i < 80; i += 1) {
+    const h = tileHash(i * 13 + 7, 53);
+    const x = mod(h * VIEW.width + Math.sin(t * 0.3 + i) * 22, VIEW.width);
+    const y = mod(h * 640 + t * (5 + h * 9), 640);
+    const a = 0.10 + 0.22 * (0.5 + 0.5 * Math.sin(t * 1.5 + i * 2.3));
+    ctx.fillStyle = `rgba(255,220,170,${a})`;
+    ctx.fillRect(x, y, 1 + (h > 0.6 ? 1 : 0), 1 + (h > 0.85 ? 1 : 0));
+  }
+
+  const vig = ctx.createRadialGradient(cx, 340, 220, cx, 340, 760);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.68)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#f6c344';
-  ctx.font = 'bold 64px monospace';
-  ctx.fillText('WICK & STONE', VIEW.width/2, 180);
-  ctx.fillStyle = '#f9fafb';
-  ctx.font = 'bold 22px monospace';
-  ctx.fillText('A block is solid only while light reaches it.', VIEW.width/2, 230);
-  ctx.font = '16px monospace';
-  const lines = [
-    'Dig down. Chain lamps. Grow glowmoss. Haul Ember Cores to the Beacon.',
-    '',
-    'Controls: A/D move, Space jump, Mouse dig/place, 1-4 hotbar, L lamp, E pickup, P pause.',
-    'Oil is light and time. Your wick burns down; at zero you go out.',
-    '',
-    `BEST DEEPEST: ${game.bestDeepest || best || 0}   BEST CORE TIME: ${game.bestCoreTime || 0}s`,
-  ];
-  let y = 300;
-  for (const l of lines) { ctx.fillText(l, VIEW.width/2, y); y += 26; }
-  ctx.fillStyle = '#f6c344';
-  ctx.font = 'bold 22px monospace';
-  ctx.fillText('Press ENTER to play', VIEW.width/2, 520);
+
+  // overline
+  ctx.fillStyle = 'rgba(246,195,68,0.7)';
+  ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
+  ctx.fillText('A  M I N E R \' S  T A L E', cx, 206);
+  ctx.strokeStyle = 'rgba(246,195,68,0.24)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx - 210, 222); ctx.lineTo(cx - 42, 222); ctx.moveTo(cx + 42, 222); ctx.lineTo(cx + 210, 222); ctx.stroke();
+  ctx.fillStyle = 'rgba(246,195,68,0.6)';
+  ctx.beginPath(); ctx.moveTo(cx, 217); ctx.lineTo(cx + 5, 222); ctx.lineTo(cx, 227); ctx.lineTo(cx - 5, 222); ctx.closePath(); ctx.fill();
+
+  // main title: warm brass, dark edge, faint glow
+  ctx.save();
+  ctx.letterSpacing = '4px';
+  ctx.font = 'bold 96px Georgia, "Times New Roman", serif';
+  ctx.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillText('WICK & STONE', cx + 2, 330);
+  const brass = ctx.createLinearGradient(0, 250, 0, 338);
+  brass.addColorStop(0, '#ffeab4');
+  brass.addColorStop(0.42, '#f6c95f');
+  brass.addColorStop(0.62, '#e0a53c');
+  brass.addColorStop(1, '#a86f22');
+  ctx.shadowColor = 'rgba(246,180,70,0.28)';
+  ctx.shadowBlur = 30;
+  ctx.fillStyle = brass;
+  ctx.fillText('WICK & STONE', cx - 2, 326);
+  ctx.restore();
+
+  ctx.fillStyle = '#c3d0db';
+  ctx.font = '22px Georgia, "Times New Roman", serif';
+  ctx.fillText('A block is solid only while light reaches it.', cx, 388);
+
+  // ornament between tagline and prompt
+  ctx.strokeStyle = 'rgba(246,195,68,0.30)';
+  ctx.beginPath(); ctx.moveTo(cx - 250, 434); ctx.lineTo(cx - 26, 434); ctx.moveTo(cx + 26, 434); ctx.lineTo(cx + 250, 434); ctx.stroke();
+  ctx.fillStyle = 'rgba(246,195,68,0.55)';
+  ctx.beginPath(); ctx.moveTo(cx, 428); ctx.lineTo(cx + 6, 434); ctx.lineTo(cx, 440); ctx.lineTo(cx - 6, 434); ctx.closePath(); ctx.fill();
+
+  // the one prompt
+  const pulse = 0.6 + 0.4 * Math.sin(t * 2.4);
+  const px = cx - 158, py = 574, pw = 316, ph = 58;
+  roundRect(ctx, px, py, pw, ph, 8);
+  ctx.fillStyle = 'rgba(7,11,16,0.62)';
+  ctx.fill();
+  ctx.strokeStyle = `rgba(246,195,68,${0.35 + pulse * 0.35})`;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.save();
+  ctx.letterSpacing = '3px';
+  ctx.font = 'bold 21px monospace';
+  ctx.fillStyle = `rgba(246,195,68,${0.72 + pulse * 0.28})`;
+  ctx.shadowColor = 'rgba(246,180,70,0.6)';
+  ctx.shadowBlur = 16 * pulse;
+  ctx.fillText('PRESS ENTER', cx, py + 38);
+  ctx.restore();
+
   ctx.textAlign = 'left';
 }
 
-function drawPaused(ctx) {
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+function drawTitleRidge(ctx, baseY, color, amp, freq) {
+  ctx.beginPath();
+  ctx.moveTo(0, VIEW.height);
+  for (let x = 0; x <= VIEW.width; x += 16) {
+    const y = baseY + Math.sin(x * freq) * amp + Math.sin(x * freq * 3.1 + 1.3) * amp * 0.35;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(VIEW.width, VIEW.height);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function drawTitleGround(ctx, baseY, color, freq, alpha) {
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, VIEW.height);
+  for (let x = 0; x <= VIEW.width; x += 14) {
+    const y = baseY + Math.sin(x * freq) * 15 + Math.sin(x * freq * 4.7) * 6;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(VIEW.width, VIEW.height);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawTitleHeadframe(ctx, x, base, height, t) {
+  const top = base - height;
+  ctx.save();
+  ctx.strokeStyle = '#060c12';
+  ctx.fillStyle = '#060c12';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'square';
+  ctx.beginPath();
+  ctx.moveTo(x - 104, base);
+  ctx.lineTo(x - 30, top);
+  ctx.moveTo(x + 104, base);
+  ctx.lineTo(x + 30, top);
+  ctx.stroke();
+  ctx.lineWidth = 4;
+  for (let i = 0; i <= 7; i += 1) {
+    const k = i / 7;
+    const y = base - height * k;
+    const half = 104 - 74 * k;
+    ctx.beginPath();
+    ctx.moveTo(x - half, y);
+    ctx.lineTo(x + half, y);
+    ctx.stroke();
+    if (i < 7) {
+      ctx.beginPath();
+      ctx.moveTo(x - half, y);
+      ctx.lineTo(x + half - 20, y - height / 7);
+      ctx.stroke();
+    }
+  }
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(x, top - 8, 34, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2 + 0.2;
+    ctx.beginPath();
+    ctx.moveTo(x, top - 8);
+    ctx.lineTo(x + Math.cos(a) * 31, top - 8 + Math.sin(a) * 31);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, top + 26);
+  ctx.lineTo(x, base - 152);
+  ctx.stroke();
+  // hanging kibble
+  ctx.fillStyle = '#060c12';
+  ctx.fillRect(x - 13, base - 158, 26, 22);
+  // a small warm lamp at the top of the frame
+  const flick = 0.85 + 0.15 * Math.sin(t * 7.3);
+  glow(ctx, 255, 178, 82, x + 34, top + 8, 64, 0.32 * flick);
+  ctx.fillStyle = `rgba(255,196,96,${0.9 * flick})`;
+  ctx.fillRect(x + 31, top + 5, 6, 7);
+  ctx.restore();
+}
+
+function drawTitleAdit(ctx, cx, base, t) {
+  const mouthW = 190, mouthH = 210;
+  const top = base - mouthH;
+  // dark mouth
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx - mouthW / 2, base);
+  ctx.lineTo(cx - mouthW / 2, top + 24);
+  ctx.quadraticCurveTo(cx, top - 38, cx + mouthW / 2, top + 24);
+  ctx.lineTo(cx + mouthW / 2, base);
+  ctx.closePath();
+  const cave = ctx.createLinearGradient(0, top, 0, base);
+  cave.addColorStop(0, '#020407');
+  cave.addColorStop(0.7, '#05080c');
+  cave.addColorStop(1, '#0a0f14');
+  ctx.fillStyle = cave;
+  ctx.fill();
+  ctx.clip();
+  const warmth = ctx.createRadialGradient(cx + 10, base - 30, 10, cx + 10, base - 30, 200);
+  warmth.addColorStop(0, 'rgba(255,176,84,0.20)');
+  warmth.addColorStop(1, 'rgba(255,176,84,0)');
+  ctx.fillStyle = warmth;
+  ctx.fillRect(cx - mouthW / 2, top, mouthW, base - top);
+  ctx.restore();
+
+  // timber frame
+  ctx.fillStyle = '#241a12';
+  ctx.fillRect(cx - mouthW / 2 - 18, top - 2, 18, base - top + 2);
+  ctx.fillRect(cx + mouthW / 2, top - 2, 18, base - top + 2);
+  ctx.fillRect(cx - mouthW / 2 - 26, top - 22, mouthW + 52, 20);
+  ctx.fillStyle = '#3a2b1b';
+  ctx.fillRect(cx - mouthW / 2 - 18, top - 2, 3, base - top);
+  ctx.fillRect(cx + mouthW / 2 + 15, top - 2, 3, base - top);
+  ctx.fillRect(cx - mouthW / 2 - 26, top - 22, mouthW + 52, 3);
+
+  // rails running out of the adit
+  ctx.strokeStyle = '#4b3a26';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(cx - 54, base); ctx.lineTo(cx - 34, base - 150);
+  ctx.moveTo(cx + 54, base); ctx.lineTo(cx + 34, base - 150);
+  ctx.stroke();
+  ctx.strokeStyle = '#586472';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 54, base); ctx.lineTo(cx - 34, base - 150);
+  ctx.moveTo(cx + 54, base); ctx.lineTo(cx + 34, base - 150);
+  ctx.stroke();
+  for (let i = 0; i < 7; i += 1) {
+    const k = i / 7;
+    const y = base - 10 - k * 130;
+    const half = 30 + k * 12;
+    ctx.strokeStyle = '#3b2d1e';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx - half, y); ctx.lineTo(cx + half, y); ctx.stroke();
+  }
+
+  // cart silhouette
+  ctx.fillStyle = '#0a1218';
+  ctx.beginPath();
+  ctx.moveTo(cx - 34, base - 124);
+  ctx.lineTo(cx + 34, base - 124);
+  ctx.lineTo(cx + 27, base - 96);
+  ctx.lineTo(cx - 27, base - 96);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx - 17, base - 94, 7, 0, Math.PI * 2);
+  ctx.arc(cx + 17, base - 94, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  // lantern on the lintel
+  const flick = 0.8 + 0.2 * Math.sin(t * 6.1 + 1.7);
+  glow(ctx, 255, 182, 84, cx - mouthW / 2 + 46, top - 40, 118, 0.34 * flick);
+  ctx.fillStyle = '#1b120b';
+  ctx.fillRect(cx - mouthW / 2 + 39, top - 52, 14, 3);
+  ctx.fillStyle = `rgba(255,206,110,${0.9 * flick})`;
+  ctx.fillRect(cx - mouthW / 2 + 41, top - 49, 10, 12);
+  ctx.fillStyle = '#1b120b';
+  ctx.fillRect(cx - mouthW / 2 + 41, top - 37, 10, 3);
+}
+
+function drawTitleMoss(ctx, t) {
+  const hooks = [
+    [430, 664], [500, 690], [612, 700], [690, 676], [820, 696], [900, 664],
+    [990, 640], [1250, 620], [70, 690], [370, 706], [1180, 706], [1050, 715],
+  ];
+  for (let i = 0; i < hooks.length; i += 1) {
+    const [x, y] = hooks[i];
+    const pulse = 0.55 + 0.45 * Math.sin(t * 1.6 + i * 2.2);
+    glow(ctx, 80, 240, 150, x, y, 52, 0.16 * pulse + 0.08);
+    for (let j = 0; j < 4; j += 1) {
+      const h = tileHash(i * 9 + j, 77);
+      ctx.fillStyle = j % 2 === 0 ? `rgba(120,255,180,${0.5 + pulse * 0.4})` : 'rgba(46,180,110,0.7)';
+      ctx.fillRect(x - 9 + h * 18, y - 4 + h * 8, 2, 2);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- in-game HUD
+
+function drawHud(ctx, game) {
+  const barH = 44;
+  const bg = ctx.createLinearGradient(0, 0, 0, barH);
+  bg.addColorStop(0, 'rgba(4,8,13,0.90)');
+  bg.addColorStop(1, 'rgba(4,8,13,0.55)');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, VIEW.width, barH);
+  ctx.fillStyle = 'rgba(246,195,68,0.16)';
+  ctx.fillRect(0, barH - 1, VIEW.width, 1);
+
+  ctx.textAlign = 'left';
+  stat(ctx, 18, 'DEPTH', `${game.maxDepth}`, '#f2f5f8');
+  stat(ctx, 96, 'OIL', `${Math.round(game.oil)}`, '#f6c344');
+  stat(ctx, 172, 'ORE', `${game.ore}`, '#f0cf74');
+  stat(ctx, 240, 'MOSS', `${game.moss}`, '#62e69c');
+  stat(ctx, 320, 'CORES', `${game.coresBanked}/${3}`, '#c98bff');
+
+  // wick meter
+  const wx = VIEW.width - 246;
+  ctx.fillStyle = 'rgba(160,175,190,0.75)';
+  ctx.font = 'bold 9px monospace';
+  ctx.fillText('WICK', wx, 15);
+  ctx.fillStyle = '#f2f5f8';
+  ctx.font = 'bold 16px monospace';
+  ctx.fillText(`${Math.ceil(game.wick)}s`, wx + 36, 17);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  roundRect(ctx, wx, 26, 220, 6, 3);
+  ctx.fill();
+  ctx.fillStyle = game.wick > 20 ? '#ff9d3d' : '#ff4f4f';
+  roundRect(ctx, wx, 26, Math.max(2, 220 * Math.min(1, game.wick / 90)), 6, 3);
+  ctx.fill();
+
+  if (game.message) {
+    const a = Math.max(0, Math.min(1, game.messageTimer * 2.5));
+    ctx.globalAlpha = a;
+    ctx.font = '14px monospace';
+    const tw = ctx.measureText(game.message).width;
+    roundRect(ctx, VIEW.width / 2 - tw / 2 - 14, 50, tw + 28, 28, 6);
+    ctx.fillStyle = 'rgba(4,8,13,0.72)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(246,195,68,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#f6d07a';
+    ctx.textAlign = 'center';
+    ctx.fillText(game.message, VIEW.width / 2, 69);
+    ctx.textAlign = 'left';
+    ctx.globalAlpha = 1;
+  }
+
+  drawHotbar(ctx, game);
+}
+
+function stat(ctx, x, label, value, color) {
+  ctx.fillStyle = 'rgba(150,165,180,0.7)';
+  ctx.font = 'bold 9px monospace';
+  ctx.fillText(label, x, 14);
+  ctx.fillStyle = color;
+  ctx.font = 'bold 17px monospace';
+  ctx.fillText(value, x, 34);
+}
+
+function drawHotbar(ctx, game) {
+  const names = ['Dirt', 'Stone', 'Rail', 'Lamp'];
+  const sw = 72, gap = 9;
+  const total = 4 * sw + 3 * gap;
+  const x0 = (VIEW.width - total) / 2;
+  const y0 = VIEW.height - 92;
+
+  roundRect(ctx, x0 - 9, y0 - 9, total + 18, sw + 18, 10);
+  ctx.fillStyle = 'rgba(4,8,13,0.66)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  for (let i = 0; i < 4; i += 1) {
+    const x = x0 + i * (sw + gap);
+    const y = y0;
+    const selected = i === game.selectedSlot;
+    roundRect(ctx, x, y, sw, sw, 7);
+    ctx.fillStyle = selected ? 'rgba(246,195,68,0.13)' : 'rgba(255,255,255,0.035)';
+    ctx.fill();
+    ctx.strokeStyle = selected ? 'rgba(246,195,68,0.95)' : 'rgba(160,175,190,0.22)';
+    ctx.lineWidth = selected ? 2 : 1;
+    ctx.stroke();
+    if (selected) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(246,195,68,0.55)';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = 'rgba(246,195,68,0.6)';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // key badge top-left, amount top-right, icon and name on their own lines
+    ctx.fillStyle = selected ? 'rgba(246,195,68,0.95)' : 'rgba(170,185,200,0.65)';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${i + 1}`, x + 7, y + 14);
+
+    const count = game.hotbar[i] === LAMP ? Math.floor(game.oil / 8) : (game.stock[game.hotbar[i]] || 0);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = selected ? '#f6c344' : 'rgba(190,200,212,0.7)';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillText(`\u00d7${count}`, x + sw - 7, y + 14);
+
+    drawHotbarIcon(ctx, game.hotbar[i], x + sw / 2, y + 29, selected);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = selected ? '#f8e3ae' : 'rgba(215,225,235,0.82)';
+    ctx.font = '10px monospace';
+    ctx.fillText(names[i], x + sw / 2, y + sw - 8);
+    ctx.textAlign = 'left';
+  }
+}
+
+function drawHotbarIcon(ctx, kind, cx, cy, lit) {
+  if (kind === LAMP) {
+    ctx.fillStyle = '#2b2117';
+    ctx.fillRect(cx - 6, cy - 8, 12, 2);
+    const flame = ctx.createLinearGradient(0, cy - 6, 0, cy + 7);
+    flame.addColorStop(0, '#ffe9a8');
+    flame.addColorStop(1, '#e0872b');
+    ctx.fillStyle = lit ? flame : '#8a6a3a';
+    ctx.fillRect(cx - 5, cy - 6, 10, 11);
+    ctx.fillStyle = '#2b2117';
+    ctx.fillRect(cx - 6, cy + 5, 12, 2);
+    ctx.fillStyle = '#fff4c8';
+    ctx.fillRect(cx - 1, cy - 4, 2, 5);
+    return;
+  }
+  if (kind === DIRT) {
+    ctx.fillStyle = '#8a5a36';
+    ctx.fillRect(cx - 8, cy - 6, 16, 13);
+    ctx.fillStyle = '#6e472c';
+    ctx.fillRect(cx - 8, cy + 4, 16, 3);
+    ctx.fillStyle = '#a5704a';
+    ctx.fillRect(cx - 6, cy - 5, 7, 2);
+  } else if (kind === STONE) {
+    ctx.fillStyle = '#6b7280';
+    ctx.fillRect(cx - 8, cy - 6, 16, 13);
+    ctx.fillStyle = '#8892a0';
+    ctx.fillRect(cx - 8, cy - 6, 16, 2);
+    ctx.fillStyle = '#525965';
+    ctx.fillRect(cx + 2, cy - 1, 3, 2);
+  } else {
+    ctx.fillStyle = '#5a3f27';
+    ctx.fillRect(cx - 8, cy + 2, 16, 4);
+    ctx.fillStyle = '#aab6c2';
+    ctx.fillRect(cx - 8, cy - 4, 16, 2);
+    ctx.fillStyle = '#78828e';
+    ctx.fillRect(cx - 8, cy - 2, 16, 1);
+  }
+}
+
+function drawPaused(ctx, game) {
+  ctx.fillStyle = 'rgba(3,6,10,0.76)';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  const x = VIEW.width / 2 - 290, y = 132, w = 580, h = 448;
+  roundRect(ctx, x, y, w, h, 12);
+  ctx.fillStyle = 'rgba(9,14,20,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(246,195,68,0.28)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 40px monospace';
-  ctx.fillText('PAUSED', VIEW.width/2, VIEW.height/2);
+  ctx.fillStyle = '#f6c344';
+  ctx.font = 'bold 44px Georgia, serif';
+  ctx.fillText('PAUSED', VIEW.width / 2, y + 78);
+  ctx.fillStyle = '#96a6b5';
+  ctx.font = '15px Georgia, serif';
+  ctx.fillText('The mine holds its breath.', VIEW.width / 2, y + 108);
+
+  const rows = [
+    ['MOVE', 'A / D'], ['JUMP', 'SPACE'],
+    ['DIG', 'MOUSE 1'], ['PLACE', 'MOUSE 2'],
+    ['SLOTS', '1 - 4'], ['PLACE LAMP', 'L'],
+    ['PICK UP', 'E'], ['PAUSE', 'P / ESC'],
+  ];
+  const cols = [VIEW.width / 2 - 214, VIEW.width / 2 + 34];
+  for (let i = 0; i < rows.length; i += 1) {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const rx = cols[col];
+    const ry = y + 154 + row * 46;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(170,185,198,0.8)';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(rows[i][0], rx, ry + 16);
+    const label = rows[i][1];
+    ctx.font = 'bold 12px monospace';
+    const lw = ctx.measureText(label).width + 18;
+    roundRect(ctx, rx + 112, ry, lw, 26, 5);
+    ctx.fillStyle = 'rgba(246,195,68,0.08)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(246,195,68,0.28)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#e9d6a8';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, rx + 112 + lw / 2, ry + 17);
+  }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#7d8b99';
+  ctx.font = '13px monospace';
+  ctx.fillText(`DEPTH ${game.maxDepth}   CORES ${game.coresBanked}/${3}   ORE ${game.ore}   MOSS ${game.moss}`, VIEW.width / 2, y + h - 58);
+  ctx.fillStyle = '#f6c344';
+  ctx.font = 'bold 16px monospace';
+  ctx.fillText('PRESS P TO RESUME', VIEW.width / 2, y + h - 26);
   ctx.textAlign = 'left';
 }
 
 function drawLost(ctx, game) {
-  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillStyle = 'rgba(3,5,9,0.80)';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  const x = VIEW.width / 2 - 320, y = 240, w = 640, h = 256;
+  roundRect(ctx, x, y, w, h, 12);
+  ctx.fillStyle = 'rgba(12,10,12,0.9)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,90,90,0.35)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ff5a5a';
-  ctx.font = 'bold 48px monospace';
-  ctx.fillText('THE WICK WENT OUT', VIEW.width/2, VIEW.height/2 - 40);
-  ctx.fillStyle = '#e5e7eb';
-  ctx.font = '18px monospace';
-  ctx.fillText(`Depth ${game.maxDepth}   Cores ${game.coresBanked}/3   Ore ${game.ore}   Moss ${game.moss}`, VIEW.width/2, VIEW.height/2 + 10);
+  ctx.fillStyle = '#ff6b6b';
+  ctx.font = 'bold 46px Georgia, serif';
+  ctx.fillText('THE WICK WENT OUT', VIEW.width / 2, y + 82);
+  ctx.fillStyle = '#9aa7b4';
+  ctx.font = '15px Georgia, serif';
+  ctx.fillText('The dark keeps what it catches.', VIEW.width / 2, y + 112);
+  const stats = [
+    ['DEPTH', `${game.maxDepth}`], ['CORES', `${game.coresBanked}/3`],
+    ['ORE', `${game.ore}`], ['MOSS', `${game.moss}`],
+  ];
+  for (let i = 0; i < stats.length; i += 1) {
+    const sx = VIEW.width / 2 - 240 + i * 160;
+    ctx.fillStyle = 'rgba(150,165,180,0.7)';
+    ctx.font = 'bold 9px monospace';
+    ctx.fillText(stats[i][0], sx, y + 152);
+    ctx.fillStyle = '#eef2f6';
+    ctx.font = 'bold 22px monospace';
+    ctx.fillText(stats[i][1], sx, y + 178);
+  }
   ctx.fillStyle = '#f6c344';
-  ctx.font = 'bold 20px monospace';
-  ctx.fillText('Press ENTER to restart', VIEW.width/2, VIEW.height/2 + 60);
+  ctx.font = 'bold 17px monospace';
+  ctx.fillText('PRESS ENTER TO RELIGHT', VIEW.width / 2, y + 224);
   ctx.textAlign = 'left';
 }
 
 function drawResult(ctx, game, best) {
-  ctx.fillStyle = 'rgba(0,0,0,0.8)';
+  ctx.fillStyle = 'rgba(3,5,9,0.84)';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  const x = VIEW.width / 2 - 330, y = 168, w = 660, h = 388;
+  roundRect(ctx, x, y, w, h, 12);
+  ctx.fillStyle = 'rgba(8,14,14,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(61,220,132,0.35)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#3ddc84';
-  ctx.font = 'bold 48px monospace';
-  ctx.fillText('RUN COMPLETE', VIEW.width/2, 180);
-  ctx.fillStyle = '#e5e7eb';
-  ctx.font = '20px monospace';
-  const lines = [
-    `Depth: ${game.maxDepth}`,
-    `Cores banked: ${game.coresBanked}/${3}`,
-    `Ore: ${game.ore}`,
-    `Moss: ${game.moss}`,
-    `Time: ${game.time.toFixed(1)}s`,
-    '',
-    `BEST DEEPEST: ${game.bestDeepest || best || 0}   BEST CORE TIME: ${game.bestCoreTime || 0}s`,
+  ctx.fillStyle = '#4fe79a';
+  ctx.font = 'bold 46px Georgia, serif';
+  ctx.fillText('RUN COMPLETE', VIEW.width / 2, y + 78);
+  ctx.fillStyle = '#9aa7b4';
+  ctx.font = '15px Georgia, serif';
+  ctx.fillText('Three cores, carried out of the dark.', VIEW.width / 2, y + 106);
+  const stats = [
+    ['DEPTH', `${game.maxDepth}`], ['TIME', `${game.time.toFixed(0)}s`],
+    ['ORE', `${game.ore}`], ['MOSS', `${game.moss}`],
   ];
-  let y = 260;
-  for (const l of lines) { ctx.fillText(l, VIEW.width/2, y); y += 30; }
+  for (let i = 0; i < stats.length; i += 1) {
+    const sx = VIEW.width / 2 - 250 + i * 166;
+    ctx.fillStyle = 'rgba(150,165,180,0.7)';
+    ctx.font = 'bold 9px monospace';
+    ctx.fillText(stats[i][0], sx + 74, y + 156);
+    ctx.fillStyle = '#eef2f6';
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText(stats[i][1], sx + 74, y + 184);
+  }
+  ctx.fillStyle = 'rgba(160,180,195,0.8)';
+  ctx.font = '13px monospace';
+  ctx.fillText(`BEST DEPTH ${game.bestDeepest || best || 0}    BEST CORE TIME ${game.bestCoreTime || 0}s`, VIEW.width / 2, y + 236);
   ctx.fillStyle = '#f6c344';
-  ctx.font = 'bold 20px monospace';
-  ctx.fillText('Press ENTER for title', VIEW.width/2, 520);
+  ctx.font = 'bold 17px monospace';
+  ctx.fillText('PRESS ENTER FOR THE TITLE', VIEW.width / 2, y + 320);
   ctx.textAlign = 'left';
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
 }
 
 function rgb([r, g, b], k = 1) {

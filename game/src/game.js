@@ -34,6 +34,7 @@ export function createGame(random) {
     messageTimer: 0,
     selectedSlot: 0,
     hotbar: [DIRT, STONE, RAIL, LAMP],
+    stock: { [DIRT]: 24, [STONE]: 24, [RAIL]: 8 },
     particles: [],
     bestDeepest: 0,
     bestCoreTime: 0,
@@ -162,6 +163,7 @@ function tryDig(game, tx, ty) {
   // hardness: instant for most
   if (t === ORE) { game.oil += ORE_OIL; spawnParticles(game, tx * 24 + 12, ty * 24 + 12, 8, 'ore'); }
   if (t === MOSS) { game.oil += MOSS_OIL; game.moss += 1; spawnParticles(game, tx * 24 + 12, ty * 24 + 12, 6, 'moss'); }
+  if (t === DIRT || t === STONE || t === RAIL) game.stock[t] = (game.stock[t] || 0) + 1;
   if (t === LAMP) {
     // remove lamp entity
     const lamp = game.lamps.find((l) => Math.floor(l.x) === tx && Math.floor(l.y) === ty);
@@ -183,6 +185,13 @@ function tryPlace(game, tx, ty) {
   if (world.get(tx, ty) !== 0) return;
   const kind = game.hotbar[game.selectedSlot];
   if (kind === LAMP) { placeLamp(game, tx, ty); return; }
+  const have = game.stock[kind] || 0;
+  if (have <= 0) {
+    game.message = `No ${nameOf(kind)} left - mine more`;
+    game.messageTimer = 1.4;
+    return;
+  }
+  game.stock[kind] = have - 1;
   // rails can be placed anywhere air
   world.set(tx, ty, kind);
   spawnParticles(game, tx * 24 + 12, ty * 24 + 12, 4, 'rock');
