@@ -1,8 +1,7 @@
 // Light is the twist: a block is solid only while light reaches it, and a block under
-// light level 3 crumbles to dust. Sunlight stays full strength through the open air
-// column and only starts decaying once it enters solid ground. Lamps and the wick
-// decay one per tile.
-import { WORLD } from './config.js';
+// light level 3 crumbles to dust. Sunlight starts at the open surface and loses one
+// level per tile in every direction, so a deep tunnel is dark even where it meets a
+// shaft. Lamps and the wick decay one per tile too.
 
 export function computeLight(world, lamps, player) {
   const { width, height } = world;
@@ -10,9 +9,10 @@ export function computeLight(world, lamps, player) {
   for (let i = 0; i < light.length; i += 1) light[i] = 0;
 
   const inBounds = (x, y) => x >= 0 && y >= 0 && x < width && y < height;
-  const isAir = (x, y) => inBounds(x, y) && world.blocks[y * width + x] === 0;
 
-  // Sunlight: full strength down open air, decays into solid ground.
+  // Sunlight: seed each open sky column just above its first block and let the light
+  // fall off one level per tile. This keeps the surface bright and stops deep shafts
+  // from acting as light pipes.
   const sunQueue = [];
   const pushSun = (x, y, v) => {
     if (!inBounds(x, y)) return;
@@ -21,20 +21,20 @@ export function computeLight(world, lamps, player) {
     light[i] = v;
     sunQueue.push([x, y, v]);
   };
-  for (let x = 0; x < width; x += 1) pushSun(x, 0, 15);
+  for (let x = 0; x < width; x += 1) {
+    let top = 0;
+    while (top < height && world.blocks[top * width + x] === 0) top += 1;
+    pushSun(x, Math.max(0, top - 1), 15);
+  }
   let head = 0;
   while (head < sunQueue.length) {
     const [x, y, v] = sunQueue[head++];
     if (v <= 1) continue;
-    const neighbors = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    for (const [dx, dy] of neighbors) {
-      const nx = x + dx, ny = y + dy;
-      if (!inBounds(nx, ny)) continue;
-      // decay only when entering solid ground; air keeps full strength
-      const nv = isAir(nx, ny) ? v : v - 1;
-      if (nv < 0) continue;
-      pushSun(nx, ny, Math.min(15, nv));
-    }
+    const nv = v - 1;
+    pushSun(x + 1, y, nv);
+    pushSun(x - 1, y, nv);
+    pushSun(x, y + 1, nv);
+    pushSun(x, y - 1, nv);
   }
 
   // Lamps.

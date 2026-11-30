@@ -4,7 +4,7 @@ import { PLAYER, TILE, VIEW, WORLD } from './config.js';
 export function createPlayer(world) {
   const x = Math.floor(world.width / 2) + 0.5 - PLAYER.width / 2;
   const y = world.surface - 1 - PLAYER.height;
-  return { x, y, vx: 0, vy: 0, onGround: false, facing: 1, stride: 0, anim: 0, airTime: 0 };
+  return { x, y, width: PLAYER.width, height: PLAYER.height, vx: 0, vy: 0, onGround: false, facing: 1, stride: 0, anim: 0, airTime: 0 };
 }
 
 export function stepPlayer(player, world, input, dt) {

@@ -29,13 +29,21 @@ function drawFrame(ctx, game, mouse, best) {
   drawMotes(ctx, game);
   drawVignette(ctx);
 
-  // mouse cursor tile (play only)
+  // mouse cursor tile (play only): four quiet corner ticks, never a bright box
   if (game.mode === MODE_PLAY) {
     const mt = screenToTileRender(game, mouse);
     if (mt) {
-      ctx.strokeStyle = 'rgba(255,246,220,0.5)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(mt.x * TILE - camera.x + 0.5, mt.y * TILE - camera.y + 0.5, TILE - 1, TILE - 1);
+      const mx = mt.x * TILE - camera.x;
+      const my = mt.y * TILE - camera.y;
+      ctx.strokeStyle = 'rgba(246,195,68,0.45)';
+      ctx.lineWidth = 1.5;
+      const s = 6;
+      ctx.beginPath();
+      ctx.moveTo(mx + 0.5, my + s); ctx.lineTo(mx + 0.5, my + 0.5); ctx.lineTo(mx + s, my + 0.5);
+      ctx.moveTo(mx + TILE - s, my + 0.5); ctx.lineTo(mx + TILE - 0.5, my + 0.5); ctx.lineTo(mx + TILE - 0.5, my + s);
+      ctx.moveTo(mx + TILE - 0.5, my + TILE - s); ctx.lineTo(mx + TILE - 0.5, my + TILE - 0.5); ctx.lineTo(mx + TILE - s, my + TILE - 0.5);
+      ctx.moveTo(mx + s, my + TILE - 0.5); ctx.lineTo(mx + 0.5, my + TILE - 0.5); ctx.lineTo(mx + 0.5, my + TILE - s);
+      ctx.stroke();
     }
   }
 
@@ -288,14 +296,17 @@ function drawStoneTile(ctx, game, tx, ty, sx, sy, t) {
   ctx.fillRect(sx, sy, TILE, TILE);
 
   if (t === DIRT) {
-    ctx.fillStyle = `rgba(60,38,22,${0.12 + h * 0.1})`;
-    for (let i = 0; i < 4; i += 1) {
-      const px = Math.floor(sx + 3 + tileHash(tx + i * 5, ty + i) * (TILE - 7));
-      const py = Math.floor(sy + 4 + tileHash(tx - i, ty + i * 9) * (TILE - 8));
-      ctx.fillRect(px, py, 2, 1);
+    // clods and a root streak, placed by hash so no two tiles repeat
+    for (let i = 0; i < 5; i += 1) {
+      const ch = tileHash(tx * 3 + i * 11, ty * 7 + i * 5);
+      const px = Math.floor(sx + 2 + ch * (TILE - 6));
+      const py = Math.floor(sy + 3 + tileHash(tx - i * 4, ty + i * 13) * (TILE - 7));
+      ctx.fillStyle = i % 2 === 0 ? `rgba(58,35,20,${0.16 + ch * 0.12})` : `rgba(176,126,86,${0.10 + ch * 0.12})`;
+      ctx.fillRect(px, py, 2 + Math.floor(ch * 3), 1 + Math.floor(ch * 2));
     }
-    ctx.fillStyle = 'rgba(255,226,190,0.07)';
-    ctx.fillRect(sx + 2, sy + 3, TILE - 4, 1);
+    const rx = Math.floor(sx + 4 + tileHash(tx + 17, ty + 3) * (TILE - 9));
+    ctx.fillStyle = `rgba(48,28,15,${0.16 + h * 0.12})`;
+    ctx.fillRect(rx, sy + 6, 1, 4 + Math.floor(tileHash(tx, ty + 9) * 9));
   } else if (t === BEDROCK) {
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
@@ -350,6 +361,21 @@ function drawOreTile(ctx, game, tx, ty, sx, sy) {
       ctx.fillStyle = glow;
       ctx.fillRect(sx + ox - 24, sy + oy - 24, 52, 52);
     }
+  }
+  // a slow highlight sweep across the vein, staggered per tile
+  const sweep = mod(game.time * 0.55 + h * 1.7, 1);
+  if (sweep < 0.34) {
+    const gx = sx + sweep / 0.34 * TILE;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sx, sy, TILE, TILE);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,240,170,0.28)';
+    ctx.fillRect(gx, sy, 2, TILE);
+    ctx.fillStyle = 'rgba(255,252,225,0.9)';
+    ctx.fillRect(gx, sy + 5, 1, 4);
+    ctx.fillRect(gx, sy + 16, 1, 2);
+    ctx.restore();
   }
 }
 
