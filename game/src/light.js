@@ -82,17 +82,35 @@ export function computeLight(world, lamps, player) {
   }
 }
 
-export function applyCrumble(world) {
+// Starved blocks do not vanish at once: they crack for a moment (so the player can see the light
+// leaving them), then fall apart into dust. The delay is deterministic per tile.
+export function applyCrumble(world, dt = 1 / 60) {
   const { width, height } = world;
+  const timers = world.crumbleTimer;
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const i = y * width + x;
       const t = world.blocks[i];
       if (t === 0 || t === 7 || t === 8 || t === 6) continue; // air, bedrock, beacon, lamp tile
+      const key = `${x},${y}`;
       if (world.light[i] < 4) {
-        world.blocks[i] = 0; // crumble to dust
-        world.mossTimer.delete(`${x},${y}`);
+        if (!timers.has(key)) {
+          const n = (((x * 73856093) ^ (y * 19349663)) >>> 0) % 1000;
+          timers.set(key, 0.3 + (n / 1000) * 1.2);
+        }
+        const left = timers.get(key) - dt;
+        if (left <= 0) {
+          world.blocks[i] = 0; // crumble to dust
+          timers.delete(key);
+          world.mossTimer.delete(key);
+          if (world.crumbleEvents.length < 48) world.crumbleEvents.push({ x, y });
+        } else {
+          timers.set(key, left);
+        }
+      } else if (timers.has(key)) {
+        timers.delete(key); // light came back before the block gave way
       }
     }
   }
+  if (world.crumbleEvents.length > 240) world.crumbleEvents.splice(0, world.crumbleEvents.length - 240);
 }

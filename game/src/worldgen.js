@@ -65,5 +65,7 @@ export function createWorld(random) {
     set(x, y, v) { if (inBounds(x, y)) blocks[idx(x, y)] = v; },
     light: new Array(width * height).fill(0),
     mossTimer: new Map(),
+    crumbleTimer: new Map(),
+    crumbleEvents: [],
   };
 }

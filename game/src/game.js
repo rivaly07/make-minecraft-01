@@ -116,7 +116,16 @@ export function stepGame(game, dt, controls) {
   // light + crumble
   computeLight(world, game.lamps, player);
   // attach oil to player for light personal? already
-  applyCrumble(world);
+  applyCrumble(world, dt);
+  // dust where the dark ate a block
+  if (world.crumbleEvents.length > 0) {
+    const burst = Math.min(20, world.crumbleEvents.length);
+    for (let i = 0; i < burst; i += 1) {
+      const e = world.crumbleEvents[i];
+      spawnParticles(game, e.x * 24 + 12, e.y * 24 + 12, 3, 'dust');
+    }
+    world.crumbleEvents.length = 0;
+  }
 
   // depth
   const depthTiles = Math.max(0, Math.floor(player.y + player.height) - world.surface);
@@ -124,6 +133,7 @@ export function stepGame(game, dt, controls) {
 
   // cart update
   updateCart(game, dt);
+  updateParticles(game, dt);
 
   // message timer
   if (game.messageTimer > 0) game.messageTimer -= dt;
@@ -150,8 +160,8 @@ function tryDig(game, tx, ty) {
   const t = world.get(tx, ty);
   if (t === 0 || t === BEDROCK || t === BEACON) return;
   // hardness: instant for most
-  if (t === ORE) game.oil += ORE_OIL;
-  if (t === MOSS) { game.oil += MOSS_OIL; game.moss += 1; }
+  if (t === ORE) { game.oil += ORE_OIL; spawnParticles(game, tx * 24 + 12, ty * 24 + 12, 8, 'ore'); }
+  if (t === MOSS) { game.oil += MOSS_OIL; game.moss += 1; spawnParticles(game, tx * 24 + 12, ty * 24 + 12, 6, 'moss'); }
   if (t === LAMP) {
     // remove lamp entity
     const lamp = game.lamps.find((l) => Math.floor(l.x) === tx && Math.floor(l.y) === ty);
@@ -160,7 +170,7 @@ function tryDig(game, tx, ty) {
   world.set(tx, ty, 0);
   game.message = `Mined ${nameOf(t)}`;
   game.messageTimer = 1.2;
-  spawnParticles(game, tx * 24 + 12, ty * 24 + 12, 6);
+  spawnParticles(game, tx * 24 + 12, ty * 24 + 12, 7, 'rock');
 }
 
 function nameOf(t) {
@@ -175,7 +185,7 @@ function tryPlace(game, tx, ty) {
   if (kind === LAMP) { placeLamp(game, tx, ty); return; }
   // rails can be placed anywhere air
   world.set(tx, ty, kind);
-  spawnParticles(game, tx * 24 + 12, ty * 24 + 12, 4);
+  spawnParticles(game, tx * 24 + 12, ty * 24 + 12, 4, 'rock');
 }
 
 function updateMoss(game, dt) {
@@ -285,9 +295,40 @@ function updateCamera(game) {
   camera.y = Math.max(0, Math.min(world.height * 24 - VIEW.height, camera.y));
 }
 
-function spawnParticles(game, x, y, n) {
+const PARTICLE_COLORS = {
+  rock: ['#b99a76', '#8a6a4a', '#6b5138'],
+  dust: ['#8f887c', '#6e685f', '#514c45'],
+  ore: ['#ffd75e', '#d4a017', '#8a6a10'],
+  moss: ['#5ff0a0', '#3ddc84', '#1d7a4a'],
+};
+
+function spawnParticles(game, x, y, n, kind = 'rock') {
+  const palette = PARTICLE_COLORS[kind] || PARTICLE_COLORS.rock;
   for (let i = 0; i < n; i += 1) {
-    game.particles.push({ x, y, vx: (Math.random()-0.5)*60, vy: (Math.random()-0.5)*60-20, life: 0.6, max: 0.6 });
+    const spread = kind === 'dust' ? 30 : 70;
+    game.particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * spread,
+      vy: (Math.random() - 0.5) * spread - 25,
+      life: 0.5 + Math.random() * 0.7,
+      max: 1.2,
+      size: 1.5 + Math.random() * 2.5,
+      color: palette[Math.floor(Math.random() * palette.length)],
+      rise: kind === 'dust' || kind === 'moss',
+    });
+  }
+  if (game.particles.length > 420) game.particles.splice(0, game.particles.length - 420);
+}
+
+function updateParticles(game, dt) {
+  for (let i = game.particles.length - 1; i >= 0; i -= 1) {
+    const p = game.particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += (p.rise ? -8 : 70) * dt;
+    p.vx *= 0.985;
+    p.life -= dt;
+    if (p.life <= 0) game.particles.splice(i, 1);
   }
 }
 
