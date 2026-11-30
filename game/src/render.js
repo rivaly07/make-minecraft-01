@@ -521,7 +521,9 @@ function cameraX(game) { return game.camera.x; }
 function drawLantern(ctx, game, lamp, time, index) {
   const cx = lamp.x * TILE - game.camera.x;
   const cy = lamp.y * TILE - game.camera.y;
-  const flick = 0.72 + 0.2 * Math.sin(time * 8.5 + index * 2.1) + 0.08 * Math.sin(time * 21 + index);
+  // A lamp outside its chain, or one guttering near empty, is drawn dim rather than unlit.
+  const lampGlow = lamp.lit ? (lamp.glow ?? 1) : 0.12;
+  const flick = (0.72 + 0.2 * Math.sin(time * 8.5 + index * 2.1) + 0.08 * Math.sin(time * 21 + index)) * lampGlow;
   ctx.strokeStyle = '#241a12';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -621,14 +623,15 @@ function drawLightPools(ctx, game) {
     if (!lamp.lit || lamp.fuel <= 0) continue;
     const cx = lamp.x * TILE - camera.x;
     const cy = lamp.y * TILE - camera.y;
-    const flick = 0.9 + 0.1 * Math.sin(game.time * 9 + lamp.x);
+    const lampGlow = lamp.glow ?? 1;
+    const flick = (0.9 + 0.1 * Math.sin(game.time * 9 + lamp.x)) * lampGlow;
     glow(ctx, 255, 176, 84, cx, cy, LAMP_RADIUS * TILE * 1.35 * flick, 0.52);
-    glow(ctx, 255, 214, 140, cx, cy, 64, 0.42);
+    glow(ctx, 255, 214, 140, cx, cy, 64, 0.42 * lampGlow);
     // light pooling on the floor below the lantern
     ctx.save();
     ctx.translate(cx, cy + 30);
     ctx.scale(1, 0.34);
-    glow(ctx, 255, 168, 78, 0, 0, LAMP_RADIUS * TILE * 1.25, 0.34);
+    glow(ctx, 255, 168, 78, 0, 0, LAMP_RADIUS * TILE * 1.25, 0.34 * lampGlow);
     ctx.restore();
   }
   const p = game.player;

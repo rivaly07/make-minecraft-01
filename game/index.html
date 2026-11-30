@@ -4,11 +4,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wick & Stone</title>
+<meta name="description" content="Wick & Stone: a 2D side-view voxel mine where a block is solid only while light reaches it. Chain lamps, grow glowmoss, and haul three Ember Cores back to the Beacon before your wick burns out.">
+<meta name="theme-color" content="#0a0d14">
+<meta name="color-scheme" content="dark">
+<title>Wick &amp; Stone — mine only where the light reaches</title>
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<canvas id="game" aria-label="Wick & Stone: dig deep, chain lamps, grow glowmoss, haul Ember Cores home"></canvas>
+<noscript>
+  <p class="nojs"><strong>Wick &amp; Stone needs JavaScript.</strong> The mine is drawn and simulated on a canvas, so with scripts turned off there is no world to light, no lamps to chain and no way to play. Turn JavaScript on for this page and reload.</p>
+</noscript>
+<canvas id="game" tabindex="0" aria-label="Wick & Stone: dig deep, chain lamps, grow glowmoss, haul Ember Cores home"></canvas>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

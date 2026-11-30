@@ -1,3 +1,64 @@
 /* Full-screen canvas, no scrollbars, dark backdrop for the mine. */
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0d14; }
-#game { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; image-rendering: pixelated; }
+:root {
+  color-scheme: dark;
+  --mine: #0a0d14;
+  --lamp: #f6c344;
+  --hud-font: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--mine);
+  font-family: var(--hud-font);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  touch-action: none;
+  image-rendering: pixelated;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The canvas is the whole game: draw the focus ring inside the viewport, where it cannot
+   be mistaken for part of the scene. */
+#game:focus { outline: none; }
+#game:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: -5px;
+}
+
+/* Honest fallback copy, readable against the mine's dark backdrop. */
+.nojs {
+  max-width: 34rem;
+  margin: 18vh auto 0;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid rgba(246, 195, 68, 0.35);
+  border-radius: 8px;
+  background: rgba(7, 11, 16, 0.85);
+  color: #d7e1ea;
+  font: 14px/1.6 var(--hud-font);
+  font-variant-numeric: tabular-nums;
+}
+.nojs strong { color: var(--lamp); }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
