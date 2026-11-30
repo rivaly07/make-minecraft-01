@@ -1,0 +1,3 @@
+/* Full-screen canvas, no scrollbars, dark backdrop for the mine. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0d14; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; image-rendering: pixelated; }
